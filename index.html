@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EcoListen 3D Forest Sensor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap">
+  <style>
+    body { font-family: 'DM Sans', sans-serif; background-color: #F6F5F1; color: #191918; }
+    #canvas-wrapper { position: relative; width: 100%; height: 520px; border-radius: 12px; overflow: hidden; background: #263B30; }
+    canvas { display: block; width: 100%; height: 100%; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="border-b border-[#DCDAD2] bg-[#F6F5F1] px-6 py-4">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <span class="w-3 h-3 rounded-full bg-[#3B6650]"></span>
+        <h1 class="text-xl font-bold text-[#191918]">EcoListen Tree Sensor <span class="text-[#5A5D58] font-normal">/ 3D Model by Puja Karthikeyan</span></h1>
+      </div>
+      <div class="text-sm text-[#5A5D58]">
+        3D Model and Sound Test
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-6xl mx-auto w-full px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8 flex-grow">
+    
+    <!-- Left 7 Cols: Interactive 3D Model -->
+    <div class="lg:col-span-7 flex flex-col gap-4">
+      <div id="canvas-wrapper" class="border border-[#D5D3CA]">
+        <div id="three-container" class="w-full h-full"></div>
+        
+        <!-- Overlay Instruction Pill -->
+        <div class="absolute top-4 left-4 bg-[#191918]/75 text-xs text-[#F6F5F1] px-3 py-1.5 rounded-md pointer-events-none">
+          Drag to turn, scroll to zoom
+        </div>
+
+        <!-- Active Part Callout Box -->
+        <div id="part-info" class="absolute bottom-4 left-4 right-4 bg-[#F6F5F1] border border-[#D5D3CA] rounded-lg p-4">
+          <div class="flex items-center justify-between mb-1">
+            <span id="part-title" class="font-bold text-[#191918] text-base">Full Tree Sensor Box</span>
+            <span id="part-badge" class="text-xs bg-[#E5EAE6] text-[#2E523F] font-medium px-2.5 py-0.5 rounded">Used in Real Forests</span>
+          </div>
+          <p id="part-desc" class="text-sm text-[#3E403D] leading-relaxed">
+            This box straps onto a tree trunk. It runs on sunlight, listens for birds or chainsaws all day and night, and sends text alerts to forest rangers.
+          </p>
+        </div>
+      </div>
+
+      <!-- 3D View Controls -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <button onclick="setView('assembled')" class="view-btn bg-[#3B6650] hover:bg-[#2F5240] text-white text-sm font-medium py-2.5 px-3 rounded-lg transition">
+          Whole Box
+        </button>
+        <button onclick="setView('exploded')" class="view-btn bg-white hover:bg-[#EAE8E1] text-[#191918] text-sm font-medium py-2.5 px-3 rounded-lg border border-[#D5D3CA] transition">
+          Open Inside
+        </button>
+        <button onclick="focusPart('solar')" class="view-btn bg-white hover:bg-[#EAE8E1] text-[#191918] text-sm font-medium py-2.5 px-3 rounded-lg border border-[#D5D3CA] transition">
+          1. Solar Roof
+        </button>
+        <button onclick="focusPart('mics')" class="view-btn bg-white hover:bg-[#EAE8E1] text-[#191918] text-sm font-medium py-2.5 px-3 rounded-lg border border-[#D5D3CA] transition">
+          2. Two Mics
+        </button>
+      </div>
+    </div>
+
+    <!-- Right 5 Cols: Live AI Sound Tester & Plain-English Breakdown -->
+    <div class="lg:col-span-5 flex flex-col gap-6">
+      
+      <!-- Live AI Sound Simulator -->
+      <div class="bg-white border border-[#D5D3CA] rounded-xl p-6">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-lg font-bold text-[#191918]">Test Forest Sounds</h2>
+          <span class="text-xs text-[#2E523F] bg-[#E5EAE6] px-2.5 py-1 rounded font-medium">BirdNET Chip</span>
+        </div>
+        <p class="text-sm text-[#4A4C49] mb-4">
+          Click a button below to hear a sound and see how the computer spots it right away:
+        </p>
+
+        <!-- Canvas Spectrogram -->
+        <div class="bg-[#181918] rounded-lg p-3 border border-[#D5D3CA] mb-4">
+          <canvas id="spec-canvas" width="400" height="120" class="w-full h-28 rounded"></canvas>
+          <div class="flex justify-between text-xs text-[#C4C7C4] mt-2">
+            <span id="ai-label">Status: Listening to trees...</span>
+            <span id="ai-conf">Match: waiting</span>
+          </div>
+        </div>
+
+        <!-- Sound Trigger Buttons -->
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="triggerSound('bird')" class="bg-[#3B6650] hover:bg-[#2F5240] text-white text-xs font-bold py-2.5 px-2 rounded-lg transition">
+            Toucan Bird
+          </button>
+          <button onclick="triggerSound('frog')" class="bg-[#3B6650] hover:bg-[#2F5240] text-white text-xs font-bold py-2.5 px-2 rounded-lg transition">
+            Tree Frog
+          </button>
+          <button onclick="triggerSound('chainsaw')" class="bg-[#C85A32] hover:bg-[#b04d29] text-white text-xs font-bold py-2.5 px-2 rounded-lg transition">
+            Chainsaw
+          </button>
+        </div>
+      </div>
+
+      <!-- Simple 3-Step Summary Card -->
+      <div class="bg-white border border-[#D5D3CA] rounded-xl p-6 flex flex-col gap-4">
+        <h2 class="text-lg font-bold text-[#191918]">How This Helps the Forest</h2>
+        <div class="space-y-3 text-sm text-[#3E403D]">
+          <div class="flex gap-3 items-start">
+            <span class="bg-[#3B6650] text-white font-bold w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-xs mt-0.5">1</span>
+            <p><b>Runs on Sunlight:</b> The solar top charges the battery so nobody has to climb trees to swap batteries.</p>
+          </div>
+          <div class="flex gap-3 items-start">
+            <span class="bg-[#3B6650] text-white font-bold w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-xs mt-0.5">2</span>
+            <p><b>Works Without Wi-Fi:</b> The tiny chip inside checks sounds on the spot and only sends short text alerts.</p>
+          </div>
+          <div class="flex gap-3 items-start">
+            <span class="bg-[#C85A32] text-white font-bold w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-xs mt-0.5">3</span>
+            <p><b>Keeps People Private:</b> It blocks out human voices and only reports animal calls or illegal tree cutting.</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    // THREE.JS 3D PROTOTYPE BUILDER
+    const container = document.getElementById('three-container');
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+    camera.position.set(4.2, 2.8, 4.8);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+
+    // Lights
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+    scene.add(ambientLight);
+    const dirLight = new THREE.DirectionalLight(0xfff5e4, 1.05);
+    dirLight.position.set(5, 8, 6);
+    scene.add(dirLight);
+    const rimLight = new THREE.DirectionalLight(0x9bd1b5, 0.4);
+    rimLight.position.set(-5, -2, -4);
+    scene.add(rimLight);
+
+    // Materials
+    const shellMat = new THREE.MeshStandardMaterial({ color: 0x3B6650, roughness: 0.5, metalness: 0.05 });
+    const darkTrimMat = new THREE.MeshStandardMaterial({ color: 0x1E2421, roughness: 0.65 });
+    const solarMat = new THREE.MeshStandardMaterial({ color: 0x243B55, roughness: 0.25, metalness: 0.5 });
+    const copperMicMat = new THREE.MeshStandardMaterial({ color: 0xC85A32, roughness: 0.35, metalness: 0.6 });
+    const chipMat = new THREE.MeshStandardMaterial({ color: 0x4E8A6B, roughness: 0.4 });
+    const barkMat = new THREE.MeshStandardMaterial({ color: 0x523D2E, roughness: 0.9 });
+
+    // Tree Trunk
+    const treeTrunk = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, 6, 24), barkMat);
+    treeTrunk.position.set(0, 0, -1.45);
+    scene.add(treeTrunk);
+
+    // Mounting Strap
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.07, 12, 36), darkTrimMat);
+    strap.rotation.x = Math.PI / 2;
+    strap.position.set(0, 0, -1.45);
+    scene.add(strap);
+
+    // Main Sensor Group
+    const sensorGroup = new THREE.Group();
+    scene.add(sensorGroup);
+
+    // 1. Main Weatherproof Box
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.8, 0.85), shellMat);
+    sensorGroup.add(chassis);
+
+    // 2. Internal AI Chip
+    const aiBoard = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.3, 0.12), chipMat);
+    aiBoard.position.set(0, 0, 0.25);
+    sensorGroup.add(aiBoard);
+
+    // 3. Front Cover
+    const frontCover = new THREE.Mesh(new THREE.BoxGeometry(1.54, 1.84, 0.14), darkTrimMat);
+    frontCover.position.set(0, 0, 0.48);
+    sensorGroup.add(frontCover);
+
+    // Status Light on Front Cover
+    const ledMat = new THREE.MeshBasicMaterial({ color: 0x6EE7B7 });
+    const ledDot = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), ledMat);
+    ledDot.position.set(0, 0.55, 0.56);
+    sensorGroup.add(ledDot);
+
+    // 4. Angled Solar Roof
+    const solarGroup = new THREE.Group();
+    const roofBase = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.12, 1.35), darkTrimMat);
+    const solarCells = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.04, 1.22), solarMat);
+    solarCells.position.y = 0.07;
+    solarGroup.add(roofBase, solarCells);
+    solarGroup.position.set(0, 1.05, 0.12);
+    solarGroup.rotation.x = 0.28;
+    sensorGroup.add(solarGroup);
+
+    // 5. Two Side Microphones
+    const leftMic = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.35, 20), copperMicMat);
+    leftMic.rotation.z = Math.PI / 2;
+    leftMic.position.set(-0.9, 0.15, 0.1);
+    sensorGroup.add(leftMic);
+
+    const rightMic = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.35, 20), copperMicMat);
+    rightMic.rotation.z = Math.PI / 2;
+    rightMic.position.set(0.9, 0.15, 0.1);
+    sensorGroup.add(rightMic);
+
+    // 6. Radio Antenna
+    const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 1.1, 16), darkTrimMat);
+    antenna.position.set(0.55, 1.45, -0.25);
+    sensorGroup.add(antenna);
+
+    let targetState = {
+      roofY: 1.05,
+      coverZ: 0.48,
+      boardZ: 0.25,
+      leftMicX: -0.9,
+      rightMicX: 0.9,
+      camX: 4.2, camY: 2.8, camZ: 4.8
+    };
+
+    const partDescriptions = {
+      assembled: {
+        title: "Full Tree Sensor Box",
+        badge: "Used in Real Forests",
+        desc: "This box straps onto a tree trunk. It runs on sunlight, listens for birds or chainsaws all day and night, and sends text alerts to forest rangers."
+      },
+      exploded: {
+        title: "Inside the Sensor Box",
+        badge: "Simple Parts",
+        desc: "Here you can see the green computer chip inside. Because it checks sounds right inside the box, it saves battery power and works deep in the woods."
+      },
+      solar: {
+        title: "Slanted Solar Roof",
+        badge: "Sun Powered",
+        desc: "The top is tilted so rain slides right off with fallen leaves while sunlight keeps the battery charged under the trees."
+      },
+      mics: {
+        title: "Two Side Microphones",
+        badge: "Wide Hearing",
+        desc: "Two weatherproof microphones pick up bird calls far away and help rangers tell which direction a chainsaw is coming from."
+      }
+    };
+
+    function updateInfoBox(key) {
+      document.getElementById('part-title').textContent = partDescriptions[key].title;
+      document.getElementById('part-badge').textContent = partDescriptions[key].badge;
+      document.getElementById('part-desc').textContent = partDescriptions[key].desc;
+    }
+
+    function setView(mode) {
+      updateInfoBox(mode);
+      if (mode === 'exploded') {
+        targetState = { roofY: 1.65, coverZ: 1.15, boardZ: 0.65, leftMicX: -1.35, rightMicX: 1.35, camX: 4.6, camY: 2.9, camZ: 5.2 };
+      } else {
+        targetState = { roofY: 1.05, coverZ: 0.48, boardZ: 0.25, leftMicX: -0.9, rightMicX: 0.9, camX: 4.2, camY: 2.8, camZ: 4.8 };
+      }
+    }
+
+    function focusPart(part) {
+      updateInfoBox(part);
+      if (part === 'solar') {
+        targetState = { roofY: 1.25, coverZ: 0.48, boardZ: 0.25, leftMicX: -0.9, rightMicX: 0.9, camX: 2.2, camY: 3.4, camZ: 3.2 };
+      } else if (part === 'mics') {
+        targetState = { roofY: 1.05, coverZ: 0.48, boardZ: 0.25, leftMicX: -1.15, rightMicX: 1.15, camX: 3.4, camY: 1.4, camZ: 3.4 };
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      solarGroup.position.y += (targetState.roofY - solarGroup.position.y) * 0.08;
+      frontCover.position.z += (targetState.coverZ - frontCover.position.z) * 0.08;
+      ledDot.position.z = frontCover.position.z + 0.08;
+      aiBoard.position.z += (targetState.boardZ - aiBoard.position.z) * 0.08;
+      leftMic.position.x += (targetState.leftMicX - leftMic.position.x) * 0.08;
+      rightMic.position.x += (targetState.rightMicX - rightMic.position.x) * 0.08;
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+
+    // LIVE SOUND TESTER
+    const specCanvas = document.getElementById('spec-canvas');
+    const ctx = specCanvas.getContext('2d');
+    let currentSound = 'ambient';
+    let audioCtx = null;
+
+    function playTone(type) {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === 'bird') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1400, now);
+        osc.frequency.exponentialRampToValueAtTime(2600, now + 0.15);
+        osc.frequency.exponentialRampToValueAtTime(1800, now + 0.35);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+        osc.start(now);
+        osc.stop(now + 0.4);
+      } else if (type === 'frog') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.setValueAtTime(680, now + 0.12);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      } else if (type === 'chainsaw') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(115, now);
+        osc.frequency.linearRampToValueAtTime(165, now + 0.35);
+        osc.frequency.linearRampToValueAtTime(130, now + 0.6);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+        osc.start(now);
+        osc.stop(now + 0.65);
+      }
+    }
+
+    function triggerSound(type) {
+      currentSound = type;
+      playTone(type);
+      const labelEl = document.getElementById('ai-label');
+      const confEl = document.getElementById('ai-conf');
+
+      if (type === 'bird') {
+        labelEl.textContent = "Spotted: Toucan Bird";
+        labelEl.className = "text-[#86EFAC] font-bold";
+        confEl.textContent = "98% sure";
+        ledMat.color.setHex(0x6EE7B7);
+      } else if (type === 'frog') {
+        labelEl.textContent = "Spotted: Tree Frog";
+        labelEl.className = "text-[#86EFAC] font-bold";
+        confEl.textContent = "96% sure";
+        ledMat.color.setHex(0x6EE7B7);
+      } else if (type === 'chainsaw') {
+        labelEl.textContent = "Warning: Chainsaw Heard!";
+        labelEl.className = "text-[#FCA5A5] font-bold";
+        confEl.textContent = "99% sure";
+        ledMat.color.setHex(0xC85A32);
+      }
+
+      setTimeout(() => {
+        currentSound = 'ambient';
+        ledMat.color.setHex(0x6EE7B7);
+      }, 2200);
+    }
+
+    function drawSpectrogram() {
+      const w = specCanvas.width;
+      const h = specCanvas.height;
+      const imgData = ctx.getImageData(2, 0, w - 2, h);
+      ctx.putImageData(imgData, 0, 0);
+
+      for (let y = 0; y < h; y++) {
+        let intensity = Math.random() * 25;
+        if (currentSound === 'bird' && y > 20 && y < 55) intensity += Math.random() * 190;
+        if (currentSound === 'frog' && y > 55 && y < 85) intensity += Math.random() * 180;
+        if (currentSound === 'chainsaw' && y > 75 && y < 115) intensity += Math.random() * 230;
+
+        if (currentSound === 'chainsaw' && intensity > 120) {
+          ctx.fillStyle = `rgb(${Math.min(255, intensity + 40)}, ${Math.floor(intensity * 0.45)}, 30)`;
+        } else {
+          ctx.fillStyle = `rgb(18, ${Math.min(255, Math.floor(intensity + 30))}, ${Math.min(180, Math.floor(intensity * 0.75 + 24))})`;
+        }
+        ctx.fillRect(w - 2, y, 2, 1);
+      }
+      requestAnimationFrame(drawSpectrogram);
+    }
+    drawSpectrogram();
+  </script>
+</body>
+</html>
